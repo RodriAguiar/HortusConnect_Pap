@@ -31,6 +31,22 @@
         "env": []
     },
     {
+        "id": "9fd0da65bc758f5d",
+        "type": "tab",
+        "label": "Rega Automatica",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "3a5ee0259870c2d7",
+        "type": "tab",
+        "label": "Servo",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
         "id": "sim_broker",
         "type": "mqtt-broker",
         "name": "Mosquitto",
@@ -91,7 +107,7 @@
         "type": "function",
         "z": "sim_tab",
         "name": "Gerar sensores",
-        "func": "const s = context.get('s') || {ti:24, te:18, ha:60, hs:45, ch:0, nt:80};\nconst passo = (v, d, min, max) => Math.min(max, Math.max(min, v + (Math.random()*2-1)*d));\ns.ti = passo(s.ti, 0.4, 10, 40);\ns.te = passo(s.te, 0.3, 0, 35);\ns.ha = passo(s.ha, 1.5, 30, 95);\ns.hs = passo(s.hs, 1, 10, 90);\nif (s.ch > 0) { s.ch = Math.max(0, s.ch - 10); }\nelse if (Math.random() < 0.05) { s.ch = 60 + Math.round(Math.random()*40); }\ns.nt = passo(s.nt, 1, 0, 100);\ncontext.set('s', s);\nconst r = x => Math.round(x*10)/10;\nconst mk = (t, v) => ({topic: 'estufa/sensores/' + t, payload: {valor: v}});\nreturn [[\n  mk('temperatura_interior', r(s.ti)),\n  mk('temperatura_exterior', r(s.te)),\n  mk('humidade_ar', r(s.ha)),\n  mk('humidade_solo', r(s.hs)),\n  mk('chuva', Math.round(s.ch)),\n  mk('nivel_tanque', r(s.nt))\n]];",
+        "func": "\nconst s = context.get('s') || {\n    ti: 24,\n    te: 18,\n    ha: 60,\n    hs: 20,\n    ch: 0,\n    nt: 10,\n};\n\nconst passo = (v, d, min, max) =>\n    Math.min(max, Math.max(min, v + (Math.random()*2-1)*d));\n\n// Sensores com valores aleatórios\ns.ti = passo(s.ti, 0.4, 10, 40);\ns.te = passo(s.te, 0.3, 0, 35);\ns.ha = passo(s.ha, 1.5, 30, 95);\n\n// VALORES MANUAIS PARA TESTAR A REGA\ns.hs = 25; // Humidade do solo (%)\ns.nt = 80; // Nível do tanque (%)\n\n// Sensor de chuva\nif (s.ch > 0) {\n    s.ch = Math.max(0, s.ch - 10);\n}\nelse if (Math.random() < 0.05) {\n    s.ch = 60 + Math.round(Math.random()*40);\n}\n\ncontext.set('s', s);\n\nconst r = x => Math.round(x*10)/10;\nconst mk = (t, v) => ({\n    topic: 'estufa/sensores/' + t,\n    payload: {valor: v}\n});\n\nreturn [[\n    mk('temperatura_interior', r(s.ti)),\n    mk('temperatura_exterior', r(s.te)),\n    mk('humidade_ar', r(s.ha)),\n    mk('humidade_solo', r(s.hs)),\n    mk('chuva', Math.round(s.ch)),\n    mk('nivel_tanque', r(s.nt))\n]];\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -204,7 +220,7 @@
         "type": "function",
         "z": "3dc5621d6220e1b5",
         "name": "Guardar leituras",
-        "func": "\nlet sensores = flow.get(\"sensores\") || {};\n\nlet nomeSensor = msg.topic.split(\"/\").pop();\n\nsensores[nomeSensor] = msg.payload.valor;\n\nflow.set(\"sensores\", sensores);\n\nreturn null;",
+        "func": "\nlet sensores = flow.get(\"sensores\") || {};\n\nlet nomeSensor = msg.topic.split(\"/\").pop();\n\nsensores[nomeSensor] = msg.payload.valor;\n\nflow.set(\"sensores\", sensores);\n\nreturn null;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -222,7 +238,7 @@
         "type": "function",
         "z": "3dc5621d6220e1b5",
         "name": "Consultar sensores",
-        "func": "msg.payload = flow.get(\"sensores\") || {};\n\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nreturn msg;",
+        "func": "\nconst sensores = flow.get(\"sensores\") || {};\n\nconst unidades = {\n    temperatura_interior: \"°C\",\n    temperatura_exterior: \"°C\",\n    humidade_ar: \"%\",\n    humidade_solo: \"%\",\n    chuva: \"valor do sensor\",\n    nivel_tanque: \"%\"\n};\n\nconst resultado = {};\n\nfor (const nome in unidades) {\n    if (sensores[nome] !== undefined) {\n        resultado[nome] = {\n            valor: sensores[nome],\n            unidade: unidades[nome]\n        };\n    }\n}\n\nmsg.statusCode = 200;\n\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    ultima_atualizacao: new Date().toISOString(),\n    sensores: resultado\n};\n\nreturn msg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -310,7 +326,7 @@
         "type": "mqtt out",
         "z": "f6667c613d2c9cbf",
         "name": "",
-        "topic": "",
+        "topic": "estufa/atuadores/bomba",
         "qos": "0",
         "retain": "",
         "respTopic": "",
@@ -319,7 +335,7 @@
         "correl": "",
         "expiry": "",
         "broker": "sim_broker",
-        "x": 670,
+        "x": 730,
         "y": 220,
         "wires": []
     },
@@ -378,7 +394,7 @@
         "type": "mqtt out",
         "z": "a1e9b2adf7e249a1",
         "name": "",
-        "topic": "",
+        "topic": "estufa/atuadores/ventoinha",
         "qos": "0",
         "retain": "",
         "respTopic": "",
@@ -387,7 +403,7 @@
         "correl": "",
         "expiry": "",
         "broker": "sim_broker",
-        "x": 730,
+        "x": 800,
         "y": 240,
         "wires": []
     },
@@ -400,6 +416,214 @@
         "headers": {},
         "x": 730,
         "y": 480,
+        "wires": []
+    },
+    {
+        "id": "a5260f4aa8b6a17d",
+        "type": "mqtt in",
+        "z": "9fd0da65bc758f5d",
+        "name": "",
+        "topic": "estufa/sensores/#",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "sim_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 230,
+        "y": 320,
+        "wires": [
+            [
+                "cdb1a1811daad7cd"
+            ]
+        ]
+    },
+    {
+        "id": "cdb1a1811daad7cd",
+        "type": "json",
+        "z": "9fd0da65bc758f5d",
+        "name": "",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 470,
+        "y": 320,
+        "wires": [
+            [
+                "7e2011199c31a3ea"
+            ]
+        ]
+    },
+    {
+        "id": "7e2011199c31a3ea",
+        "type": "function",
+        "z": "9fd0da65bc758f5d",
+        "name": "Rega Automatica",
+        "func": "\n/*\n * HORTUSCONNECT - AUTOMACAO DE REGA\n *\n * Ligar: humidade do solo < 30%\n * Desligar: humidade do solo >= 45%\n * Entre 30% e 45%: manter estado atual\n * Segurança: tanque < 15% -> desligar\n */\n\n// Obter o estado da automacao\n// Usamos uma chave nova para evitar o estado antigo incorreto.\nlet dados = flow.get(\"estadoRegaV2\") || {\n    humidadeSolo: null,\n    nivelTanque: null,\n    bombaLigada: null\n};\n\n// Identificar o sensor\nconst partes = (msg.topic || \"\").split(\"/\");\nconst sensor = partes[partes.length - 1];\n\n// Obter o valor recebido\nlet payload = msg.payload;\n\nif (typeof payload === \"string\") {\n    try {\n        payload = JSON.parse(payload);\n    } catch (e) {\n        node.warn(\"Erro: mensagem recebida nao e JSON valido.\");\n        return null;\n    }\n}\n\nif (!payload || typeof payload.valor !== \"number\" ||\n    !Number.isFinite(payload.valor)) {\n    return null;\n}\n\n// Atualizar apenas os sensores utilizados na rega\nif (sensor === \"humidade_solo\") {\n    dados.humidadeSolo = payload.valor;\n}\nelse if (sensor === \"nivel_tanque\") {\n    dados.nivelTanque = payload.valor;\n}\nelse {\n    return null;\n}\n\n// Guardar leituras\nflow.set(\"estadoRegaV2\", dados);\n\n// Esperar pelas duas leituras\nif (dados.humidadeSolo === null ||\n    dados.nivelTanque === null) {\n    return null;\n}\n\n// Calcular o estado pretendido\nlet novoEstado;\n\n// Seguranca: tanque com pouca agua\nif (dados.nivelTanque < 15) {\n    novoEstado = false;\n}\n\n// Solo seco: ligar\nelse if (dados.humidadeSolo < 30) {\n    novoEstado = true;\n}\n\n// Solo suficientemente humido: desligar\nelse if (dados.humidadeSolo >= 45) {\n    novoEstado = false;\n}\n\n// Zona de histerese: manter estado\nelse {\n    novoEstado = dados.bombaLigada === true;\n}\n\n// Atualizar indicador visual no Node-RED\nnode.status({\n    fill: novoEstado ? \"green\" : \"grey\",\n    shape: \"dot\",\n    text: novoEstado ? \"Bomba ligada\" : \"Bomba desligada\"\n});\n\n// Só enviar comando quando o estado muda\nif (novoEstado !== dados.bombaLigada) {\n\n    dados.bombaLigada = novoEstado;\n    flow.set(\"estadoRegaV2\", dados);\n\n    msg.topic = \"estufa/atuadores/bomba\";\n\n    msg.payload = JSON.stringify({\n        estado: novoEstado\n    });\n\n    node.warn(\n        \"Comando enviado: bomba \" +\n        (novoEstado ? \"LIGADA\" : \"DESLIGADA\")\n    );\n\n    return msg;\n}\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 730,
+        "y": 320,
+        "wires": [
+            [
+                "4890fee4357cdb20",
+                "4724733530be69fd"
+            ]
+        ]
+    },
+    {
+        "id": "4890fee4357cdb20",
+        "type": "mqtt out",
+        "z": "9fd0da65bc758f5d",
+        "name": "",
+        "topic": "estufa/atuadores/bomba",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "sim_broker",
+        "x": 970,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "4724733530be69fd",
+        "type": "debug",
+        "z": "9fd0da65bc758f5d",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 920,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "c0b19406b6e28abe",
+        "type": "inject",
+        "z": "9fd0da65bc758f5d",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 200,
+        "y": 560,
+        "wires": [
+            [
+                "76128132f09eee9e"
+            ]
+        ]
+    },
+    {
+        "id": "76128132f09eee9e",
+        "type": "function",
+        "z": "9fd0da65bc758f5d",
+        "name": "function 1",
+        "func": "flow.set(\"estadoRega\", {\n    humidadeSolo: null,\n    nivelTanque: null,\n    bombaLigada: false\n});\n\nnode.warn(\"Estado da rega reiniciado!\");\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 560,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "33fcbaa085e87b24",
+        "type": "http in",
+        "z": "3a5ee0259870c2d7",
+        "name": "Controlo Servo",
+        "url": "/api/controlo/servo",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 280,
+        "y": 340,
+        "wires": [
+            [
+                "05aa7676881573bb"
+            ]
+        ]
+    },
+    {
+        "id": "05aa7676881573bb",
+        "type": "function",
+        "z": "3a5ee0259870c2d7",
+        "name": "Controlar Servo",
+        "func": "\nconst posicao = msg.payload.posicao;\n\n// Validar a posição recebida\nif (\n    typeof posicao !== \"number\" ||\n    !Number.isInteger(posicao) ||\n    posicao < 0 ||\n    posicao > 180\n) {\n    msg.statusCode = 400;\n    msg.headers = {\n        \"Content-Type\": \"application/json\"\n    };\n\n    msg.payload = {\n        sucesso: false,\n        erro: \"A posição deve ser um número inteiro entre 0 e 180.\"\n    };\n\n    node.send([msg, null], false);\n    return null;\n}\n\n// Criar mensagem MQTT\nconst mqttMsg = {\n    topic: \"estufa/atuadores/servo\",\n    payload: JSON.stringify({\n        posicao: posicao\n    })\n};\n\n// Preparar resposta HTTP\nmsg.statusCode = 200;\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    atuador: \"servo\",\n    posicao: posicao\n};\n\n// Saída 1: HTTP Response\n// Saída 2: MQTT Out\nnode.send([msg, mqttMsg], false);\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 340,
+        "wires": [
+            [
+                "08498b0f8aecc771",
+                "054ba4220b809ffb"
+            ]
+        ]
+    },
+    {
+        "id": "054ba4220b809ffb",
+        "type": "http response",
+        "z": "3a5ee0259870c2d7",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 750,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "08498b0f8aecc771",
+        "type": "mqtt out",
+        "z": "3a5ee0259870c2d7",
+        "name": "",
+        "topic": "estufa/atuadores/servo",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "sim_broker",
+        "x": 800,
+        "y": 240,
         "wires": []
     }
 ]
