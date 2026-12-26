@@ -6,3 +6,4 @@ nodered-data/.npm/
 mosquitto/data/
 mosquitto/log/
 .env
+mosquitto/config/passwd

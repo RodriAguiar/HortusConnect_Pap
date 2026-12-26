@@ -31,18 +31,18 @@
         "env": []
     },
     {
-        "id": "9fd0da65bc758f5d",
+        "id": "3a5ee0259870c2d7",
         "type": "tab",
-        "label": "Rega Automatica",
+        "label": "Servo",
         "disabled": false,
         "info": "",
         "env": []
     },
     {
-        "id": "3a5ee0259870c2d7",
+        "id": "9fd0da65bc758f5d",
         "type": "tab",
-        "label": "Servo",
-        "disabled": false,
+        "label": "Rega Automatica",
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -419,6 +419,74 @@
         "wires": []
     },
     {
+        "id": "33fcbaa085e87b24",
+        "type": "http in",
+        "z": "3a5ee0259870c2d7",
+        "name": "Controlo Servo",
+        "url": "/api/controlo/servo",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 280,
+        "y": 340,
+        "wires": [
+            [
+                "05aa7676881573bb"
+            ]
+        ]
+    },
+    {
+        "id": "05aa7676881573bb",
+        "type": "function",
+        "z": "3a5ee0259870c2d7",
+        "name": "Controlar Servo",
+        "func": "\nconst posicao = msg.payload.posicao;\n\n// Validar a posição recebida\nif (\n    typeof posicao !== \"number\" ||\n    !Number.isInteger(posicao) ||\n    posicao < 0 ||\n    posicao > 180\n) {\n    msg.statusCode = 400;\n    msg.headers = {\n        \"Content-Type\": \"application/json\"\n    };\n\n    msg.payload = {\n        sucesso: false,\n        erro: \"A posição deve ser um número inteiro entre 0 e 180.\"\n    };\n\n    node.send([msg, null], false);\n    return null;\n}\n\n// Criar mensagem MQTT\nconst mqttMsg = {\n    topic: \"estufa/atuadores/servo\",\n    payload: JSON.stringify({\n        posicao: posicao\n    })\n};\n\n// Preparar resposta HTTP\nmsg.statusCode = 200;\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    atuador: \"servo\",\n    posicao: posicao\n};\n\n// Saída 1: HTTP Response\n// Saída 2: MQTT Out\nnode.send([msg, mqttMsg], false);\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 340,
+        "wires": [
+            [
+                "08498b0f8aecc771",
+                "054ba4220b809ffb"
+            ]
+        ]
+    },
+    {
+        "id": "054ba4220b809ffb",
+        "type": "http response",
+        "z": "3a5ee0259870c2d7",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 750,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "08498b0f8aecc771",
+        "type": "mqtt out",
+        "z": "3a5ee0259870c2d7",
+        "name": "",
+        "topic": "estufa/atuadores/servo",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "sim_broker",
+        "x": 800,
+        "y": 240,
+        "wires": []
+    },
+    {
         "id": "a5260f4aa8b6a17d",
         "type": "mqtt in",
         "z": "9fd0da65bc758f5d",
@@ -557,73 +625,5 @@
         "wires": [
             []
         ]
-    },
-    {
-        "id": "33fcbaa085e87b24",
-        "type": "http in",
-        "z": "3a5ee0259870c2d7",
-        "name": "Controlo Servo",
-        "url": "/api/controlo/servo",
-        "method": "post",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 280,
-        "y": 340,
-        "wires": [
-            [
-                "05aa7676881573bb"
-            ]
-        ]
-    },
-    {
-        "id": "05aa7676881573bb",
-        "type": "function",
-        "z": "3a5ee0259870c2d7",
-        "name": "Controlar Servo",
-        "func": "\nconst posicao = msg.payload.posicao;\n\n// Validar a posição recebida\nif (\n    typeof posicao !== \"number\" ||\n    !Number.isInteger(posicao) ||\n    posicao < 0 ||\n    posicao > 180\n) {\n    msg.statusCode = 400;\n    msg.headers = {\n        \"Content-Type\": \"application/json\"\n    };\n\n    msg.payload = {\n        sucesso: false,\n        erro: \"A posição deve ser um número inteiro entre 0 e 180.\"\n    };\n\n    node.send([msg, null], false);\n    return null;\n}\n\n// Criar mensagem MQTT\nconst mqttMsg = {\n    topic: \"estufa/atuadores/servo\",\n    payload: JSON.stringify({\n        posicao: posicao\n    })\n};\n\n// Preparar resposta HTTP\nmsg.statusCode = 200;\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    atuador: \"servo\",\n    posicao: posicao\n};\n\n// Saída 1: HTTP Response\n// Saída 2: MQTT Out\nnode.send([msg, mqttMsg], false);\n\nreturn null;\n",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 520,
-        "y": 340,
-        "wires": [
-            [
-                "08498b0f8aecc771",
-                "054ba4220b809ffb"
-            ]
-        ]
-    },
-    {
-        "id": "054ba4220b809ffb",
-        "type": "http response",
-        "z": "3a5ee0259870c2d7",
-        "name": "",
-        "statusCode": "",
-        "headers": {},
-        "x": 750,
-        "y": 400,
-        "wires": []
-    },
-    {
-        "id": "08498b0f8aecc771",
-        "type": "mqtt out",
-        "z": "3a5ee0259870c2d7",
-        "name": "",
-        "topic": "estufa/atuadores/servo",
-        "qos": "0",
-        "retain": "",
-        "respTopic": "",
-        "contentType": "",
-        "userProps": "",
-        "correl": "",
-        "expiry": "",
-        "broker": "sim_broker",
-        "x": 800,
-        "y": 240,
-        "wires": []
     }
 ]
