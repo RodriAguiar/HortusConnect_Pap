@@ -7,3 +7,5 @@ mosquitto/data/
 mosquitto/log/
 .env
 mosquitto/config/passwd
+mosquitto/certs/*.key
+mosquitto/certs/*.srl
