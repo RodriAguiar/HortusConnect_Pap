@@ -1,0 +1,9 @@
+# nodered: servidor central (inclui o simulador, por agora)
+user nodered
+topic readwrite estufa/#
+
+# esp32: so publica sensores e recebe comandos
+user esp32
+topic write estufa/sensores/#
+topic read estufa/atuadores/#
+topic write estufa/atuadores/+/estado
