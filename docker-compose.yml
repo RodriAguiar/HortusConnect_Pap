@@ -4,7 +4,6 @@ services:
     container_name: mosquitto
     restart: unless-stopped
     ports:
-      - "1883:1883"
       - "8883:8883"
     volumes:
       - ./mosquitto/config:/mosquitto/config
@@ -22,5 +21,6 @@ services:
       - TZ=Atlantic/Azores
     volumes:
       - ./nodered-data:/data
+      - ./mosquitto/certs/ca.crt:/certs/ca.crt:ro
     depends_on:
       - mosquitto
