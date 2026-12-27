@@ -9,3 +9,4 @@ mosquitto/log/
 mosquitto/config/passwd
 mosquitto/certs/*.key
 mosquitto/certs/*.srl
+capturas/
