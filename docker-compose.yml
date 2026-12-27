@@ -19,6 +19,7 @@ services:
       - "1880:1880"
     environment:
       - TZ=Atlantic/Azores
+      - API_KEY=${API_KEY}
     volumes:
       - ./nodered-data:/data
       - ./mosquitto/certs/ca.crt:/certs/ca.crt:ro
