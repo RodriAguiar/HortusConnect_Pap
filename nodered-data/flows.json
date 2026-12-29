@@ -34,7 +34,7 @@
         "id": "3a5ee0259870c2d7",
         "type": "tab",
         "label": "Servo",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -47,14 +47,35 @@
         "env": []
     },
     {
+        "id": "ceeb2105cdea9054",
+        "type": "tls-config",
+        "name": "",
+        "certType": "files",
+        "cert": "",
+        "key": "",
+        "p12": "",
+        "p12name": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "ca.crt",
+        "servername": "",
+        "verifyservercert": true,
+        "alpnprotocol": "",
+        "certEnv": "",
+        "keyEnv": "",
+        "caEnv": ""
+    },
+    {
         "id": "sim_broker",
         "type": "mqtt-broker",
         "name": "Mosquitto",
         "broker": "mosquitto",
-        "port": "1883",
+        "port": "8883",
+        "tls": "ceeb2105cdea9054",
         "clientid": "",
         "autoConnect": true,
-        "usetls": false,
+        "usetls": true,
         "protocolVersion": "4",
         "keepalive": "60",
         "cleansession": true,
@@ -220,7 +241,7 @@
         "type": "function",
         "z": "3dc5621d6220e1b5",
         "name": "Guardar leituras",
-        "func": "\nlet sensores = flow.get(\"sensores\") || {};\n\nlet nomeSensor = msg.topic.split(\"/\").pop();\n\nsensores[nomeSensor] = msg.payload.valor;\n\nflow.set(\"sensores\", sensores);\n\nreturn null;\n",
+        "func": "\nlet sensores = global.get(\"sensores\") || {};\n\nlet nomeSensor = msg.topic.split(\"/\").pop();\n\nsensores[nomeSensor] = msg.payload.valor;\n\nglobal.set(\"sensores\", sensores);\n\nreturn null;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -238,7 +259,7 @@
         "type": "function",
         "z": "3dc5621d6220e1b5",
         "name": "Consultar sensores",
-        "func": "\nconst sensores = flow.get(\"sensores\") || {};\n\nconst unidades = {\n    temperatura_interior: \"°C\",\n    temperatura_exterior: \"°C\",\n    humidade_ar: \"%\",\n    humidade_solo: \"%\",\n    chuva: \"valor do sensor\",\n    nivel_tanque: \"%\"\n};\n\nconst resultado = {};\n\nfor (const nome in unidades) {\n    if (sensores[nome] !== undefined) {\n        resultado[nome] = {\n            valor: sensores[nome],\n            unidade: unidades[nome]\n        };\n    }\n}\n\nmsg.statusCode = 200;\n\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    ultima_atualizacao: new Date().toISOString(),\n    sensores: resultado\n};\n\nreturn msg;\n",
+        "func": "\nconst sensores = global.get(\"sensores\") || {};\n\nconst unidades = {\n    temperatura_interior: \"°C\",\n    temperatura_exterior: \"°C\",\n    humidade_ar: \"%\",\n    humidade_solo: \"%\",\n    chuva: \"valor do sensor\",\n    nivel_tanque: \"%\"\n};\n\nconst resultado = {};\n\nfor (const nome in unidades) {\n    if (sensores[nome] !== undefined) {\n        resultado[nome] = {\n            valor: sensores[nome],\n            unidade: unidades[nome]\n        };\n    }\n}\n\nmsg.statusCode = 200;\n\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    ultima_atualizacao: new Date().toISOString(),\n    sensores: resultado\n};\n\nreturn msg;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -305,7 +326,7 @@
         "type": "function",
         "z": "f6667c613d2c9cbf",
         "name": "Comando bomba",
-        "func": "\nconst estado = msg.payload.estado;\n\n// Validar o comando\nif (typeof estado !== \"boolean\") {\n    msg.statusCode = 400;\n    msg.headers = {\n        \"Content-Type\": \"application/json\"\n    };\n    msg.payload = {\n        sucesso: false,\n        erro: \"O estado deve ser true ou false.\"\n    };\n\n    // Enviar a mensagem HTTP original sem clonagem\n    node.send([msg, null], false);\n    return null;\n}\n\n// Criar uma mensagem MQTT independente\nconst mqttMsg = {\n    topic: \"estufa/atuadores/bomba\",\n    payload: JSON.stringify({\n        estado: estado\n    })\n};\n\n// Preparar a resposta HTTP na mensagem original\nmsg.statusCode = 200;\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    atuador: \"bomba\",\n    estado: estado\n};\n\n// Saída 1: HTTP original (sem clonagem)\n// Saída 2: mensagem MQTT\nnode.send([msg, mqttMsg], false);\n\nreturn null;\n",
+        "func": "const estado = msg.payload && msg.payload.estado;\n\n// 1. Validar o comando\nif (typeof estado !== \"boolean\") {\n    msg.statusCode = 400;\n    msg.headers = { \"Content-Type\": \"application/json\" };\n    msg.payload = { sucesso: false, erro: \"O estado deve ser true ou false.\" };\n    return [msg, null];          // só responde ao pedido, não publica nada\n}\n\n// 2. Mensagem MQTT para o ESP32\nconst mqttMsg = {\n    topic: \"estufa/atuadores/bomba\",\n    payload: JSON.stringify({ estado: estado })\n};\n\n// 3. Resposta HTTP\nmsg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nmsg.payload = { sucesso: true, atuador: \"bomba\", estado: estado };\n\nreturn [msg, mqttMsg];           // saída 1: HTTP | saída 2: MQTT",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -336,7 +357,7 @@
         "expiry": "",
         "broker": "sim_broker",
         "x": 730,
-        "y": 220,
+        "y": 420,
         "wires": []
     },
     {
@@ -347,7 +368,7 @@
         "statusCode": "",
         "headers": {},
         "x": 670,
-        "y": 460,
+        "y": 240,
         "wires": []
     },
     {
@@ -373,7 +394,7 @@
         "type": "function",
         "z": "a1e9b2adf7e249a1",
         "name": "Comando ventoinha",
-        "func": "\nconst estado = msg.payload.estado;\n\n// Validar o comando recebido\nif (typeof estado !== \"boolean\") {\n    msg.statusCode = 400;\n    msg.headers = {\n        \"Content-Type\": \"application/json\"\n    };\n\n    msg.payload = {\n        sucesso: false,\n        erro: \"O estado deve ser true ou false.\"\n    };\n\n    node.send([msg, null], false);\n    return null;\n}\n\n// Criar mensagem independente para MQTT\nconst mqttMsg = {\n    topic: \"estufa/atuadores/ventoinha\",\n    payload: JSON.stringify({\n        estado: estado\n    })\n};\n\n// Preparar resposta HTTP original\nmsg.statusCode = 200;\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nmsg.payload = {\n    sucesso: true,\n    atuador: \"ventoinha\",\n    estado: estado\n};\n\n// Saída 1: HTTP Response\n// Saída 2: MQTT Out\nnode.send([msg, mqttMsg], false);\n\nreturn null;\n",
+        "func": "const estado = msg.payload && msg.payload.estado;\n\n// 1. Validar o comando\nif (typeof estado !== \"boolean\") {\n    msg.statusCode = 400;\n    msg.headers = { \"Content-Type\": \"application/json\" };\n    msg.payload = { sucesso: false, erro: \"O estado deve ser true ou false.\" };\n    return [msg, null];          // só responde ao pedido, não publica nada\n}\n\n// 2. Mensagem MQTT para o ESP32\nconst mqttMsg = {\n    topic: \"estufa/atuadores/ventoinha\",\n    payload: JSON.stringify({ estado: estado })\n};\n\n// 3. Resposta HTTP\nmsg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nmsg.payload = { sucesso: true, atuador: \"ventoinha\", estado: estado };\n\nreturn [msg, mqttMsg];           // saída 1: HTTP | saída 2: MQTT",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -384,8 +405,8 @@
         "y": 360,
         "wires": [
             [
-                "7448f3577d2752c2",
-                "4eaf16bace38a7fb"
+                "4eaf16bace38a7fb",
+                "7448f3577d2752c2"
             ]
         ]
     },
@@ -403,8 +424,8 @@
         "correl": "",
         "expiry": "",
         "broker": "sim_broker",
-        "x": 800,
-        "y": 240,
+        "x": 820,
+        "y": 460,
         "wires": []
     },
     {
@@ -414,8 +435,8 @@
         "name": "",
         "statusCode": "",
         "headers": {},
-        "x": 730,
-        "y": 480,
+        "x": 750,
+        "y": 260,
         "wires": []
     },
     {
