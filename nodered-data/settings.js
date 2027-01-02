@@ -200,10 +200,11 @@ module.exports = {
      * See https://github.com/troygoode/node-cors#configuration-options for
      * details on its contents. The following is a basic permissive set of options:
      */
-    //httpNodeCors: {
-    //    origin: "*",
-    //    methods: "GET,PUT,POST,DELETE"
-    //},
+    httpNodeCors: {
+        origin: "*",
+        methods: "GET,POST,OPTIONS",
+        allowedHeaders: "Content-Type,X-API-Key"
+    },
 
     /** If you need to set an http proxy please set an environment variable
      * called http_proxy (or HTTP_PROXY) outside of Node-RED in the operating system.
@@ -219,6 +220,7 @@ module.exports = {
      * It can be a single function or an array of middleware functions.
      */
     httpNodeMiddleware: function(req, res, next) {
+        if (req.method === "OPTIONS") return next();
         const chave = process.env.API_KEY;
         if (!chave || req.headers["x-api-key"] !== chave) {
             return res.status(401).json({ sucesso: false, erro: "Nao autorizado" });
